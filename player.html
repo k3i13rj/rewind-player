@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
+<style>html,body,#yt{margin:0;width:100%;height:100%;background:#000}</style></head><body>
+<div id="yt"></div>
+<script>
+var player;
+function say(t) { parent.postMessage(t, '*'); }
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('yt', {
+    width: '100%', height: '100%', videoId: 'W8r-tXRLazs',
+    playerVars: { controls: 0, rel: 0, playsinline: 1 },
+    events: {
+      onReady: function () { say('Ready. Press OK on the remote.'); },
+      onStateChange: function (e) {
+        if (e.data === 1) say('Playing');
+        if (e.data === 2) say('Paused');
+        if (e.data === 3) say('Buffering…');
+      },
+      onError: function (e) { say('YouTube error ' + e.data); }
+    }
+  });
+}
+window.addEventListener('message', function (e) {
+  if (e.data !== 'toggle' || !player || !player.getPlayerState) return;
+  if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
+});
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body></html>
