@@ -1,29 +1,79 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
-<style>html,body,#yt{margin:0;width:100%;height:100%;background:#000}</style></head><body>
-<div id="yt"></div>
+<html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin"><title>Rewind TV</title>
+<style>
+html,body,#yt{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+body{font-family:'Trebuchet MS',sans-serif;color:#fff}
+.osd{position:fixed;background:#1b1140;padding:1.2vw 2vw;opacity:0;transition:opacity .4s;pointer-events:none}
+.show{opacity:.94}
+#ch{top:5vh;right:4vw;border-top:.6vw solid #2de2e6;font-size:3vw;font-weight:bold;text-align:right}
+#song{left:4vw;bottom:8vh;max-width:70vw;border-left:.8vw solid #ff3ea5;font-size:2.4vw}
+#song b{display:block;font-size:3vw}
+</style></head><body>
+<div id="yt"></div><div id="ch" class="osd"></div><div id="song" class="osd"><b id="title"></b><span id="by"></span></div>
 <script>
-var player;
-function say(t) { parent.postMessage(t, '*'); }
+// Add channels here: name and the part of the playlist link after list=
+var CHANNELS = [
+  { name: '1983', list: 'PLym7d0euUKSE_lnLfR42Qjy_6-kCG4xdZ' }
+];
+var player, current = 0, fresh = true, lastId = '', timers = {};
+function flash(id, ms) {
+  var el = document.getElementById(id);
+  el.className = 'osd show';
+  clearTimeout(timers[id]);
+  timers[id] = setTimeout(function () { el.className = 'osd'; }, ms);
+}
+function banner(text) {
+  document.getElementById('ch').textContent = text;
+  flash('ch', 4000);
+}
+function tune(step) {
+  current = (current + step + CHANNELS.length) % CHANNELS.length;
+  fresh = true;
+  banner('CH ' + (current + 1) + '  ' + CHANNELS[current].name);
+  player.loadPlaylist({ list: CHANNELS[current].list, listType: 'playlist' });
+}
+function caption() {
+  var d = player.getVideoData();
+  if (!d || !d.title) return;
+  document.getElementById('title').textContent = d.title;
+  document.getElementById('by').textContent = d.author || '';
+  flash('song', 7000);
+}
+function press(k) {
+  if (!player || !player.loadPlaylist) return;
+  if (k === 39 || k === 417) player.nextVideo();
+  else if (k === 37 || k === 412) player.previousVideo();
+  else if (k === 38 || k === 427) tune(1);
+  else if (k === 40 || k === 428) tune(-1);
+  else if (k === 13 || k === 10252 || k === 415 || k === 19) {
+    if (player.getPlayerState() === 1) { player.pauseVideo(); banner('Paused'); }
+    else { player.playVideo(); banner('Play'); }
+  }
+}
 function onYouTubeIframeAPIReady() {
   player = new YT.Player('yt', {
-    width: '100%', height: '100%', videoId: 'W8r-tXRLazs',
-    playerVars: { controls: 0, rel: 0, playsinline: 1 },
+    width: '100%', height: '100%',
+    playerVars: { controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3 },
     events: {
-      onReady: function () { say('Ready. Press OK on the remote.'); },
+      onReady: function () { tune(0); },
       onStateChange: function (e) {
-        if (e.data === 1) say('Playing');
-        if (e.data === 2) say('Paused');
-        if (e.data === 3) say('Buffering…');
+        if (e.data !== 1) return;
+        if (fresh) {
+          fresh = false;
+          player.setLoop(true);
+          player.setShuffle(true);
+        }
+        var id = player.getVideoData().video_id;
+        if (id !== lastId) { lastId = id; caption(); }
       },
-      onError: function (e) { say('YouTube error ' + e.data); }
+      onError: function () { setTimeout(function () { player.nextVideo(); }, 1000); }
     }
   });
 }
 window.addEventListener('message', function (e) {
-  if (e.data !== 'toggle' || !player || !player.getPlayerState) return;
-  if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
+  if (e.source === parent && e.data && e.data.key) press(e.data.key);
 });
+document.addEventListener('keydown', function (e) { press(e.keyCode); });
 </script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body></html>
